@@ -24,7 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'safety_stop = my_topic_pkg.safety_stop:main'
+            'safety_stop = my_topic_pkg.safety_stop:main',
+            'move_distance = my_topic_pkg.move_distance:main',
         ],
     },
 )
