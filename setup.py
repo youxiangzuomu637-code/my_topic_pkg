@@ -26,6 +26,7 @@ setup(
         'console_scripts': [
             'safety_stop = my_topic_pkg.safety_stop:main',
             'move_distance = my_topic_pkg.move_distance:main',
+            'turn_angle = my_topic_pkg.turn_angle:main',
         ],
     },
 )
