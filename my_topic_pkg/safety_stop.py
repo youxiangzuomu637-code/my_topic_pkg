@@ -1,4 +1,5 @@
 import rclpy
+import math
 from rclpy.node import Node
 from sensor_msgs.msg import LaserScan
 from geometry_msgs.msg import TwistStamped
@@ -11,11 +12,22 @@ class SafetyStopNode(Node):
 
     def callback(self,msg):
         twist = TwistStamped()
-        front_dist = msg.ranges[0]
-        if front_dist < 0.5:
+        twist.header.stamp = self.get_clock().now().to_msg()
+        valid_ranges = []
+        front_dist = msg.ranges[0:16] + msg.ranges[-15:]
+        for i in front_dist:
+            if math.isfinite(i) and i > 0.0:
+                valid_ranges.append(i)
+
+        min_dist = float('inf')
+        if len(valid_ranges) > 0:
+            min_dist = min(valid_ranges)
+        if min_dist < 0.5:
             twist.twist.linear.x = 0.0
+            twist.twist.angular.z = 0.5
         else:
             twist.twist.linear.x = 0.2
+            twist.twist.angular.z = 0.0
 
         self.pub.publish(twist)
 
