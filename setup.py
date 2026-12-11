@@ -31,6 +31,7 @@ setup(
             'move_distance = my_topic_pkg.move_distance:main',
             'turn_angle = my_topic_pkg.turn_angle:main',
             'safe_square_move = my_topic_pkg.safe_square_move:main',
+            'frontier_explorer = my_topic_pkg.frontier_explorer:main',
         ],
     },
 )
