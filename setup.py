@@ -32,6 +32,7 @@ setup(
             'turn_angle = my_topic_pkg.turn_angle:main',
             'safe_square_move = my_topic_pkg.safe_square_move:main',
             'frontier_explorer = my_topic_pkg.frontier_explorer:main',
+            'tf_listener_node = my_topic_pkg.tf_listener_node:main'
         ],
     },
 )
