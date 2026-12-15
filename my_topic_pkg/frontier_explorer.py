@@ -1,9 +1,13 @@
 import rclpy
 import random
+import math
 from rclpy.action import ActionClient
 from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import OccupancyGrid
 from rclpy.node import Node
+from rclpy.time import Time
+from tf2_ros import Buffer, TransformListener, TransformException
+from action_msgs.msg import GoalStatus
 
 class FrontierExplorerNode(Node):
     def __init__(self):
@@ -12,7 +16,21 @@ class FrontierExplorerNode(Node):
         self.is_navigating = False
         self.map_data = None
         self.nav_client = ActionClient(self, NavigateToPose, 'navigate_to_pose')
+        self.tf_buffer = Buffer()
+        self.tf_listener = TransformListener(self.tf_buffer, self)
+        self.tried_goals = []
+        self.current_goal = None
         self.timer = self.create_timer(2.0, self.export_loop)
+
+    def get_robot_pose(self):
+        try:
+            t = self.tf_buffer.lookup_transform('map', 'base_link', Time())
+            x = t.transform.translation.x
+            y = t.transform.translation.y
+            return x, y
+        except TransformException as ex:
+            self.get_logger().warn(f'TF待機中: {ex}')
+            return None
 
     def export_loop(self):
         if self.map_data == None or self.is_navigating == True :
@@ -23,7 +41,36 @@ class FrontierExplorerNode(Node):
         if not frontiers:
             self.get_logger().info('マッピング完了!')
             return
-        goal_x, goal_y = random.choice(frontiers)
+
+        #現在地を取得して一番近いフロンティアを選ぶ
+        pose = self.get_robot_pose()
+        if pose is None:
+            goal_x, goal_y = random.choice(frontiers)
+        else:
+            rx, ry = pose
+            # 1. すでに試したゴールの近く(0.4m以内)を除外する
+            untried_frontiers = [
+                p for p in frontiers
+                if all(math.hypot(p[0] - tx, p[1] - ty) >= 0.4 for tx, ty in self.tried_goals)
+            ]
+
+            # もし全部試してしまっていたら履歴をリセット
+            if not untried_frontiers:
+                self.tried_goals.clear()
+                untried_frontiers = frontiers
+
+            # 2. 現在地から 0.5m 以上離れた候補に絞る
+            far_frontiers = [
+                p for p in untried_frontiers
+                if math.hypot(p[0] - rx, p[1] - ry) >= 0.5
+            ]
+            candidates = far_frontiers if far_frontiers else untried_frontiers
+
+            goal_x, goal_y = min(
+                candidates,
+                key=lambda p: math.hypot(p[0] - rx, p[1] - ry)
+            )
+        self.current_goal = (goal_x, goal_y)
         self.send_goal(goal_x, goal_y)
 
     def send_goal(self, x, y):
@@ -51,7 +98,15 @@ class FrontierExplorerNode(Node):
         result_future.add_done_callback(self.get_result_callback)
 
     def get_result_callback(self, future):
-        self.get_logger().info('ゴールに到達しました!次の探索に移ります')
+        status = future.result().status
+        if status == GoalStatus.STATUS_SUCCEEDED:
+            self.get_logger().info('ゴールに到達しました!次の探索に移ります')
+        else:
+            self.get_logger().warn(f'到達できませんでした (status={status})。この地点をスキップします')
+
+        if self.current_goal is not None:
+            self.tried_goals.append(self.current_goal)
+
         self.is_navigating = False
 
     def find_safe_frontier(self, msg):
