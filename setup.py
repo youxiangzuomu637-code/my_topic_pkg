@@ -34,7 +34,8 @@ setup(
             'frontier_explorer = my_topic_pkg.frontier_explorer:main',
             'tf_listener_node = my_topic_pkg.tf_listener_node:main',
             'waypoint_patrol = my_topic_pkg.waypoint_patrol:main',
-            'yolo_detector = my_topic_pkg.yolo_detector:main'
+            'yolo_detector = my_topic_pkg.yolo_detector:main',
+            'person_tracker = my_topic_pkg.person_tracker:main'
         ],
     },
 )
